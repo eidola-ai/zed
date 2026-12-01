@@ -1,6 +1,6 @@
 {
   "zed_base": "a36d4850f3c087bfef8a3552e2e15d72d97efdf4",
-  "zed_patched": "c3d734eca2068cc8bfebd81ce21f42cdd58af28b",
+  "zed_patched": "bec50112597f428f14cbe7eba05ec0b269ae95a4",
   "version": "0.3.15",
   "packages": {
     "gpui-pre-macos": {
@@ -27,6 +27,12 @@
       "changed_files": [
         "src/app.rs",
         "Cargo.toml"
+      ]
+    },
+    "gpui-pre-linux": {
+      "crate_sha256": "e91cb845a791ee8ce6b8b150eb2214eda5ccbf23b84367cc366422e2269754cb",
+      "changed_files": [
+        "src/linux/platform.rs"
       ]
     }
   }

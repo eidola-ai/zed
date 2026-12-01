@@ -3,7 +3,7 @@
 
 # Eidola GPUI 0.3.15 dependency export
 
-This branch contains the four published gpui-pre packages requiring Eidola patches.
+This branch contains the five published gpui-pre packages requiring Eidola patches.
 Source fixes live on `eidola-gpui-0.3.15`, `gpui-rust-197-compat`, and
 `gpui-web-ios-keyboard-gesture` in eidola-ai/zed.
 
