@@ -1,0 +1,26 @@
+{
+  "zed_base": "a36d4850f3c087bfef8a3552e2e15d72d97efdf4",
+  "zed_patched": "12a62ca8b79e53b461f634f34631abe23871e495",
+  "version": "0.3.15",
+  "packages": {
+    "gpui-pre-macos": {
+      "crate_sha256": "2549aa2c7e494f6ddf9338c2773756aab7dc1770b3c13cb7e017a48c9e240d70",
+      "changed_files": [
+        "src/window.rs"
+      ]
+    },
+    "gpui-pre-macros": {
+      "crate_sha256": "e3d500811c41dcf9da2f441e3f649835ee759783be180e4086a09abfda790417",
+      "changed_files": [
+        "src/derive_inspector_reflection.rs"
+      ]
+    },
+    "gpui-pre-web": {
+      "crate_sha256": "783412df5ac80b51280852095362bd50fb02147e97090d319d6f9e347f56c2c7",
+      "changed_files": [
+        "src/events.rs",
+        "src/window.rs"
+      ]
+    }
+  }
+}
