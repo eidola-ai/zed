@@ -1,6 +1,6 @@
 {
   "zed_base": "a36d4850f3c087bfef8a3552e2e15d72d97efdf4",
-  "zed_patched": "12a62ca8b79e53b461f634f34631abe23871e495",
+  "zed_patched": "c3d734eca2068cc8bfebd81ce21f42cdd58af28b",
   "version": "0.3.15",
   "packages": {
     "gpui-pre-macos": {
@@ -20,6 +20,13 @@
       "changed_files": [
         "src/events.rs",
         "src/window.rs"
+      ]
+    },
+    "gpui-pre": {
+      "crate_sha256": "933811cd383807da1024c6804f7edc070075d2459c36b2f6981e159f11407086",
+      "changed_files": [
+        "src/app.rs",
+        "Cargo.toml"
       ]
     }
   }

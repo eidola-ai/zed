@@ -1,0 +1,3 @@
+[workspace]
+resolver = "2"
+members = ["gpui-pre", "gpui-pre-macos", "gpui-pre-macros", "gpui-pre-web"]
