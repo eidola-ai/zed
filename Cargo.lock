@@ -7527,6 +7527,7 @@ dependencies = [
  "seahash",
  "serde",
  "serde_json",
+ "scopeguard",
  "slotmap",
  "smallvec",
  "smol",
