@@ -43,6 +43,11 @@ impl Dom {
                     assert!(self.elements.insert(*id, DomElement::default()).is_none());
                 }
                 Edit::Mount { id, parent, before } => {
+                    let mut above = Some(*parent);
+                    while let Some(ancestor) = above {
+                        assert_ne!(ancestor, *id, "mounted inside itself");
+                        above = self.elements[&ancestor].parent;
+                    }
                     self.detach(*id);
                     self.elements.get_mut(id).unwrap().parent = Some(*parent);
                     let children = &mut self.elements.get_mut(parent).unwrap().children;
