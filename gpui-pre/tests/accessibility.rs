@@ -2,7 +2,7 @@
 
 use gpui::accesskit::{Action, ActionData, NodeId, Role};
 use gpui::{
-    Context, FocusHandle, InteractiveElement, IntoElement, Live, ParentElement, Render,
+    Context, FocusHandle, InteractiveElement, IntoElement, Invalid, Live, ParentElement, Render,
     StatefulInteractiveElement, Styled, TestAppContext, VisualTestContext, Window, div,
 };
 
@@ -92,6 +92,35 @@ fn test_accessibility_is_built_once_activated(cx: &mut TestAppContext) {
     view.read_with(cx, |view, _| {
         assert_eq!(view.log, ["click", "Some(NumericValue(3.0))"]);
     });
+}
+
+struct FormView;
+
+impl Render for FormView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let field = |id: &'static str| div().id(id).role(Role::TextInput).aria_label(id);
+        let button = |id: &'static str| div().id(id).role(Role::Button).aria_label(id);
+        div()
+            .child(field("address").aria_invalid(Invalid::True))
+            .child(field("name"))
+            .child(button("save").aria_disabled(true))
+            .child(button("cancel").aria_disabled(false))
+    }
+}
+
+#[gpui::test]
+fn test_disabled_and_invalid_are_reported(cx: &mut TestAppContext) {
+    let (_, cx) = cx.add_window_view(|_, _| FormView);
+    cx.activate_accessibility();
+    let tree = accessibility_tree(cx).expect("a tree");
+    let aria = |label| {
+        let (key, _) = node_labelled(&tree, label);
+        tree["nodes"][key]["aria"].clone()
+    };
+    assert_eq!(aria("address")["invalid"], "True");
+    assert!(aria("name")["invalid"].is_null());
+    assert_eq!(aria("save")["disabled"], true);
+    assert!(aria("cancel")["disabled"].is_null());
 }
 
 struct LiveView;

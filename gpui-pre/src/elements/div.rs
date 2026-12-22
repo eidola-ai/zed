@@ -1494,6 +1494,24 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
+    /// Report this element as unavailable. Assistive technology still finds
+    /// it, and says that it cannot be used now.
+    ///
+    /// This does not stop the element from responding: leave out its listeners,
+    /// or have them do nothing.
+    fn aria_disabled(mut self, disabled: bool) -> Self {
+        self.interactivity().aria.disabled = disabled;
+        self
+    }
+
+    /// Report that this element's value is not acceptable. Say what is wrong
+    /// with [`Self::aria_description`] as well: macOS and Linux are told
+    /// nothing of this property.
+    fn aria_invalid(mut self, invalid: accesskit::Invalid) -> Self {
+        self.interactivity().aria.invalid = Some(invalid);
+        self
+    }
+
     /// Make this element a live region: assistive technology announces it when
     /// it appears and when its label changes, wherever focus is.
     ///
@@ -2221,6 +2239,8 @@ pub(crate) struct AriaProperties {
     pub(crate) placeholder: Option<SharedString>,
     pub(crate) orientation: Option<accesskit::Orientation>,
     pub(crate) live: Option<accesskit::Live>,
+    pub(crate) disabled: bool,
+    pub(crate) invalid: Option<accesskit::Invalid>,
     pub(crate) level: Option<usize>,
     pub(crate) position_in_set: Option<usize>,
     pub(crate) size_of_set: Option<usize>,
@@ -3694,6 +3714,12 @@ impl Interactivity {
         }
         if let Some(live) = self.aria.live {
             node.set_live(live);
+        }
+        if self.aria.disabled {
+            node.set_disabled();
+        }
+        if let Some(invalid) = self.aria.invalid {
+            node.set_invalid(invalid);
         }
         if let Some(level) = self.aria.level {
             node.set_level(level);

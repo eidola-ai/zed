@@ -457,6 +457,35 @@ fn a_live_region_that_appears_is_filled_after_it_is_mounted() {
 }
 
 #[test]
+fn a_field_and_the_control_editing_it_say_that_it_is_invalid() {
+    let field = |invalid| {
+        let mut field = node(Role::TextInput, "Address", &[]);
+        if invalid {
+            field.set_invalid(Invalid::True);
+        }
+        vec![(0, node(Role::Window, "", &[1])), (1, field)]
+    };
+    let mut tree = A11yTree::default();
+    let mut dom = Dom::new();
+    dom.apply(&tree.update(frame(field(true))));
+    assert_eq!(dom.attribute(1, "aria-invalid"), Some("true"));
+    dom.apply(&tree.update(frame(field(false))));
+    assert_eq!(dom.attribute(1, "aria-invalid"), None);
+
+    let mut editing = frame(field(true));
+    editing.focus = NodeId(1);
+    editing.text_input = Some(Rect::default());
+    tree.update(editing);
+    let Some(FocusTarget::TextControl(control)) = tree.focus() else {
+        panic!("the text control should have focus");
+    };
+    assert_eq!(
+        attribute(&control.attributes, "aria-invalid"),
+        Some(&"true".to_string())
+    );
+}
+
+#[test]
 fn liveness_is_stated_only_where_it_differs_from_the_role() {
     let live = |role, live| {
         let mut node = node(role, "Said", &[]);
