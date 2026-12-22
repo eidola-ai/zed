@@ -283,6 +283,11 @@ name = "window_shadow"
 path = "examples/window_shadow.rs"
 
 [[test]]
+name = "accessibility"
+path = "tests/accessibility.rs"
+required-features = ["test-support"]
+
+[[test]]
 name = "action_macros"
 path = "tests/action_macros.rs"
 

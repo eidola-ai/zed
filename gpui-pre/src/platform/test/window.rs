@@ -1,10 +1,11 @@
 use crate::{
-    AnyWindowHandle, Bounds, Decorations, DevicePixels, DispatchEventResult, DisplayId, GpuSpecs,
-    HeadlessAtlas, KeyDownEvent, NativeViewId, Pixels, Platform, PlatformAtlas, PlatformDisplay,
-    PlatformHeadlessRenderer, PlatformInput, PlatformInputHandler, PlatformWindow, Point,
-    PromptButton, RequestFrameOptions, Scene, Size, TestDisplay, TestPlatform,
-    TextInputConfiguration, TextInputStateChange, WindowAppearance, WindowBackgroundAppearance,
-    WindowBounds, WindowControlArea, WindowInsets, WindowParams, WindowVisibility,
+    A11yCallbacks, AnyWindowHandle, Bounds, Decorations, DevicePixels, DispatchEventResult,
+    DisplayId, GpuSpecs, HeadlessAtlas, KeyDownEvent, NativeViewId, Pixels, Platform,
+    PlatformAtlas, PlatformDisplay, PlatformHeadlessRenderer, PlatformInput, PlatformInputHandler,
+    PlatformWindow, Point, PromptButton, RequestFrameOptions, Scene, Size, TestDisplay,
+    TestPlatform, TextInputConfiguration, TextInputStateChange, WindowAppearance,
+    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowInsets, WindowParams,
+    WindowVisibility,
 };
 use gpui_util::ResultExt as _;
 #[cfg(any(test, feature = "test-support"))]
@@ -65,6 +66,7 @@ pub(crate) struct TestWindowState {
     decorations: Decorations,
     external_drag_files: Vec<(PathBuf, bool)>,
     start_external_drag_result: bool,
+    a11y_callbacks: Option<A11yCallbacks>,
 }
 
 #[derive(Clone)]
@@ -147,6 +149,7 @@ impl TestWindow {
             decorations: Decorations::default(),
             external_drag_files: Vec::new(),
             start_external_drag_result: false,
+            a11y_callbacks: None,
         })))
     }
     pub fn simulate_close(&self) {
@@ -177,6 +180,36 @@ impl TestWindow {
 
     pub fn frame_scheduled(&self) -> bool {
         self.0.lock().frame_scheduled
+    }
+
+    /// Acts as if assistive technology connected to the window: from the next
+    /// frame it builds its accessibility tree. Returns `false` when the app
+    /// was created without accessibility.
+    pub fn simulate_a11y_activation(&self) -> bool {
+        let state = self.0.lock();
+        let Some(callbacks) = &state.a11y_callbacks else {
+            return false;
+        };
+        (callbacks.activation)();
+        true
+    }
+
+    /// Acts as if assistive technology disconnected from the window.
+    pub fn simulate_a11y_deactivation(&self) {
+        if let Some(callbacks) = &self.0.lock().a11y_callbacks {
+            (callbacks.deactivation)();
+        }
+    }
+
+    /// Acts as if assistive technology requested `request`. Returns `false`
+    /// when the app was created without accessibility.
+    pub fn simulate_a11y_action(&self, request: accesskit::ActionRequest) -> bool {
+        let state = self.0.lock();
+        let Some(callbacks) = &state.a11y_callbacks else {
+            return false;
+        };
+        (callbacks.action)(request);
+        true
     }
 
     pub fn simulate_visibility_change(&self, visibility: WindowVisibility) {
@@ -731,6 +764,10 @@ impl PlatformWindow for TestWindow {
     }
 
     fn update_ime_position(&self, _bounds: Bounds<Pixels>) {}
+
+    fn a11y_init(&self, callbacks: A11yCallbacks) {
+        self.0.lock().a11y_callbacks = Some(callbacks);
+    }
 
     fn gpu_specs(&self) -> Option<GpuSpecs> {
         None

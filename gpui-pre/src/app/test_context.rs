@@ -211,6 +211,38 @@ impl TestAppContext {
         self.update(|cx| cx.accessibility_force_disabled = true);
     }
 
+    /// Connects simulated assistive technology to a window and draws it, so
+    /// [`Window::debug_a11y_tree_json`] returns the tree a screen reader would
+    /// receive. Accessibility stays active for later frames. Test windows
+    /// start without it, and so build no tree until this is called.
+    pub fn activate_accessibility(&mut self, window: AnyWindowHandle) {
+        let activated = self.test_window(window).simulate_a11y_activation();
+        assert!(activated, "accessibility is disabled for this window");
+        self.background_executor.run_until_parked();
+    }
+
+    /// Requests an accessibility action, as a screen reader would, and runs
+    /// until parked. The target is a node's AccessKit id, which
+    /// [`Window::debug_a11y_tree_json`] reports as `accesskit_id`.
+    pub fn simulate_accessibility_action(
+        &mut self,
+        window: AnyWindowHandle,
+        target_node: accesskit::NodeId,
+        action: accesskit::Action,
+        data: Option<accesskit::ActionData>,
+    ) {
+        let sent = self
+            .test_window(window)
+            .simulate_a11y_action(accesskit::ActionRequest {
+                action,
+                target_tree: accesskit::TreeId::ROOT,
+                target_node,
+                data,
+            });
+        assert!(sent, "accessibility is disabled for this window");
+        self.background_executor.run_until_parked();
+    }
+
     /// Skip all drawing operations for the duration of this test.
     pub fn skip_drawing(&mut self) {
         self.app.borrow_mut().mode = GpuiMode::Test { skip_drawing: true };
@@ -908,6 +940,22 @@ impl VisualTestContext {
     /// Wait until there are no more pending tasks.
     pub fn run_until_parked(&self) {
         self.cx.background_executor.run_until_parked();
+    }
+
+    /// See [`TestAppContext::activate_accessibility`].
+    pub fn activate_accessibility(&mut self) {
+        self.cx.activate_accessibility(self.window)
+    }
+
+    /// See [`TestAppContext::simulate_accessibility_action`].
+    pub fn simulate_accessibility_action(
+        &mut self,
+        target_node: accesskit::NodeId,
+        action: accesskit::Action,
+        data: Option<accesskit::ActionData>,
+    ) {
+        self.cx
+            .simulate_accessibility_action(self.window, target_node, action, data)
     }
 
     /// Dispatch the action to the currently focused node.

@@ -1,3 +1,11 @@
 [workspace]
 resolver = "2"
 members = ["gpui-pre", "gpui-pre-macos", "gpui-pre-macros", "gpui-pre-web", "gpui-pre-linux"]
+
+# Test these packages against each other rather than against the published ones.
+[patch.crates-io]
+gpui-pre = { path = "gpui-pre" }
+gpui-pre-linux = { path = "gpui-pre-linux" }
+gpui-pre-macos = { path = "gpui-pre-macos" }
+gpui-pre-macros = { path = "gpui-pre-macros" }
+gpui-pre-web = { path = "gpui-pre-web" }
