@@ -15,9 +15,16 @@
 //! └──────┘   └───────────┘  │  └────────────────────────────────┘   └─────────────────────┘
 //!                           │
 //!                           │  ┌────────────────────────────────┐   ┌─────────────────────┐
-//!                           └─▶│ AccessKit Adapter (Linux)      │◀─▶│ dbus                │
+//!                           ├─▶│ AccessKit Adapter (Linux)      │◀─▶│ dbus                │
+//!                           │  └────────────────────────────────┘   └─────────────────────┘
+//!                           │
+//!                           │  ┌────────────────────────────────┐   ┌─────────────────────┐
+//!                           └─▶│ DOM overlay (web)              │◀─▶│ Browser             │
 //!                              └────────────────────────────────┘   └─────────────────────┘
 //! ```
+//!
+//! AccessKit has no adapter for browsers, so the web platform has its own, which
+//! mirrors the tree into elements with ARIA roles.
 //!
 //! In order for GPUI apps to be usable for people using assistive technology,
 //! we must do a few things:

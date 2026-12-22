@@ -18,7 +18,13 @@
     "gpui-pre-web": {
       "crate_sha256": "783412df5ac80b51280852095362bd50fb02147e97090d319d6f9e347f56c2c7",
       "changed_files": [
+        "Cargo.toml",
+        "src/a11y_overlay.rs",
+        "src/a11y_tree.rs",
+        "src/a11y_tree_tests.rs",
         "src/events.rs",
+        "src/gpui_web.rs",
+        "src/ime_mirror.rs",
         "src/window.rs"
       ]
     },
@@ -26,7 +32,14 @@
       "crate_sha256": "933811cd383807da1024c6804f7edc070075d2459c36b2f6981e159f11407086",
       "changed_files": [
         "src/app.rs",
-        "Cargo.toml"
+        "Cargo.toml",
+        "src/_accessibility.rs",
+        "src/app/test_context.rs",
+        "src/platform/test/window.rs",
+        "src/window.rs",
+        "src/window/a11y.rs",
+        "src/window/a11y/debug.rs",
+        "tests/accessibility.rs"
       ]
     },
     "gpui-pre-linux": {

@@ -271,6 +271,13 @@
 //! [prepainted][Element::prepaint], so prepaint state can be used (for example,
 //! to determine what is visible on screen).
 //!
+//! ## Testing
+//!
+//! A test window builds no accessibility tree until
+//! `TestAppContext::activate_accessibility` is called on it. After that,
+//! `Window::debug_a11y_tree_json` returns what a screen reader would receive, and
+//! `TestAppContext::simulate_accessibility_action` acts as one.
+//!
 //! ## Further reading
 //!
 //! Designing high-quality accessible interfaces can be challenging, in the same
