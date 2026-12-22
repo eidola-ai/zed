@@ -196,6 +196,16 @@ impl ImeMirror {
         };
     }
 
+    /// Undoes hiding the element, until it is presented again.
+    fn reveal(&self) {
+        let mut presentation = self.presentation.borrow_mut();
+        if *presentation == Presentation::Hidden {
+            let element: &web_sys::Element = self.element.as_ref();
+            element.remove_attribute("aria-hidden").ok();
+            *presentation = Presentation::Unset;
+        }
+    }
+
     /// Presents the element to assistive technology as the field being edited,
     /// covering the given bounds or left in its corner. With no field it is
     /// hidden: whatever it receives then is not text entry.
@@ -243,6 +253,8 @@ impl ImeMirror {
     }
 
     pub(crate) fn focus(&self) {
+        // Browsers refuse to hide what has focus, and then keep showing it.
+        self.reveal();
         Self::focus_element(&self.element);
     }
 
