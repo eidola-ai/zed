@@ -2181,6 +2181,7 @@ dependencies = [
  "regex",
  "resvg",
  "schemars",
+ "scopeguard",
  "seahash",
  "serde",
  "serde_json",

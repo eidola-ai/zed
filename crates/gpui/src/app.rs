@@ -6,7 +6,7 @@ use std::{
     collections::VecDeque,
     ffi::OsString,
     marker::PhantomData,
-    mem::{self, DropGuard},
+    mem,
     ops::{Deref, DerefMut},
     path::{Path, PathBuf},
     rc::{Rc, Weak},
@@ -19,6 +19,7 @@ use derive_more::{Deref, DerefMut};
 use futures::{Future, FutureExt, channel::oneshot, future::LocalBoxFuture};
 use itertools::Itertools;
 use parking_lot::RwLock;
+use scopeguard::ScopeGuard;
 use slotmap::SlotMap;
 
 pub use async_context::*;
@@ -3920,7 +3921,7 @@ impl HttpClient for NullHttpClient {
 
 /// A mutable reference to an entity owned by GPUI
 pub struct GpuiBorrow<'a, T> {
-    guard: DropGuard<(Lease<T>, &'a mut App), fn((Lease<T>, &'a mut App))>,
+    guard: ScopeGuard<(Lease<T>, &'a mut App), fn((Lease<T>, &'a mut App))>,
 }
 
 impl<'a, T: 'static> GpuiBorrow<'a, T> {
@@ -3928,7 +3929,7 @@ impl<'a, T: 'static> GpuiBorrow<'a, T> {
         app.start_update();
         let lease = app.entities.lease(&inner);
         Self {
-            guard: DropGuard::new((lease, app), |(lease, app)| {
+            guard: scopeguard::guard((lease, app), |(lease, app)| {
                 app.notify(lease.id);
                 app.entities.end_lease(lease);
                 app.finish_update();
@@ -4327,6 +4328,23 @@ mod test {
         });
 
         assert_eq!(*observation_count.borrow(), 2);
+    }
+
+    #[test]
+    fn test_gpui_borrow_releases_entity_during_unwind() {
+        let cx = TestAppContext::single();
+        cx.update(|cx| {
+            let state = cx.new(|_| false);
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let mut borrow = state.as_mut(cx);
+                *borrow = true;
+                panic!("unwind while the entity is borrowed");
+            }));
+            assert!(result.is_err());
+            assert!(*state.read(cx));
+            state.write(cx, false);
+            assert!(!*state.read(cx));
+        });
     }
 
     #[gpui::test]
