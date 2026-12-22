@@ -1,0 +1,13 @@
+{
+  "package": "gpui-pre-macros",
+  "version": "0.3.16",
+  "source": "https://static.crates.io/crates/gpui-pre-macros/gpui-pre-macros-0.3.16.crate",
+  "crate_sha256": "75d0e322cf805ccb7863004917281eb636dbf56d5645a3367cf384dd4f494f7c",
+  "upstream_snapshot": "zed-industries/zed@344bcda06a42124147911e689684d48a8853ef6b crates/gpui_macros",
+  "omitted_files": [
+    "Cargo.toml.orig"
+  ],
+  "changed_files": [
+    "src/derive_inspector_reflection.rs"
+  ]
+}
