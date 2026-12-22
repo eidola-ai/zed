@@ -1494,6 +1494,18 @@ pub trait StatefulInteractiveElement: InteractiveElement {
         self
     }
 
+    /// Make this element a live region: assistive technology announces it when
+    /// it appears and when its label changes, wherever focus is.
+    ///
+    /// What is announced is the label ([`Self::aria_label`]), or the value of a
+    /// [`Role::Label`](accesskit::Role::Label) element. A value on any other
+    /// role is not announced. Elements inside a live region that has a label
+    /// are not announced along with it, unless they set this themselves.
+    fn aria_live(mut self, live: accesskit::Live) -> Self {
+        self.interactivity().aria.live = Some(live);
+        self
+    }
+
     /// Set the orientation of this element.
     fn aria_orientation(mut self, orientation: accesskit::Orientation) -> Self {
         self.interactivity().aria.orientation = Some(orientation);
@@ -2208,6 +2220,7 @@ pub(crate) struct AriaProperties {
     pub(crate) value: Option<SharedString>,
     pub(crate) placeholder: Option<SharedString>,
     pub(crate) orientation: Option<accesskit::Orientation>,
+    pub(crate) live: Option<accesskit::Live>,
     pub(crate) level: Option<usize>,
     pub(crate) position_in_set: Option<usize>,
     pub(crate) size_of_set: Option<usize>,
@@ -3678,6 +3691,9 @@ impl Interactivity {
         }
         if let Some(orientation) = self.aria.orientation {
             node.set_orientation(orientation);
+        }
+        if let Some(live) = self.aria.live {
+            node.set_live(live);
         }
         if let Some(level) = self.aria.level {
             node.set_level(level);

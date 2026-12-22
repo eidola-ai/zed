@@ -220,6 +220,14 @@
 //! [`.on_click()`][StatefulInteractiveElement::on_click] adds an
 //! [`AccessibleAction::Click`] handler that calls the click handler.
 //!
+//! ## Announcements
+//!
+//! To have assistive technology say something wherever focus is, make the
+//! element that says it a live region with
+//! [`aria_live`](crate::StatefulInteractiveElement::aria_live). The role alone,
+//! even [`Role::Alert`], is silent on macOS, Windows and Linux. Put the whole
+//! message in the label: a value is not announced.
+//!
 //! ## Synthetic children
 //!
 //! Sometimes, a custom [`Element`] may want to appear as if it is really made

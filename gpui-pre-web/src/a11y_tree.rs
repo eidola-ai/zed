@@ -697,7 +697,7 @@ impl<'a> Builder<'a> {
             bounds: self
                 .bounds(node)
                 .unwrap_or_else(|| self.elements[&parent].bounds),
-            live: kind == RoleKind::Live || matches!(node.live(), Some(live) if live != Live::Off),
+            live: node.live().unwrap_or(role_live(node.role())) != Live::Off,
             ..Element::default()
         };
         if edited {
@@ -998,7 +998,11 @@ impl<'a> Builder<'a> {
             }
         }
 
-        if let Some(live) = node.live() {
+        // Some screen readers announce a region twice when its role already
+        // says as much.
+        if let Some(live) = node.live()
+            && (kind != RoleKind::Live || live != role_live(node.role()))
+        {
             let live = match live {
                 Live::Off => "off",
                 Live::Polite => "polite",
@@ -1018,6 +1022,15 @@ impl<'a> Builder<'a> {
             set("tabindex", "-1".to_string());
         }
         element.font_size = font_size(&element.text, &element.bounds);
+    }
+}
+
+/// How live ARIA makes a role that does not say.
+fn role_live(role: Role) -> Live {
+    match role {
+        Role::Alert => Live::Assertive,
+        Role::Status | Role::Log => Live::Polite,
+        _ => Live::Off,
     }
 }
 

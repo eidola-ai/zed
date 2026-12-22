@@ -35,6 +35,8 @@
         "Cargo.toml",
         "src/_accessibility.rs",
         "src/app/test_context.rs",
+        "src/elements/div.rs",
+        "src/gpui.rs",
         "src/platform/test/window.rs",
         "src/window.rs",
         "src/window/a11y.rs",
