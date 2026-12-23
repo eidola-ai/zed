@@ -582,6 +582,21 @@ pub(crate) fn register_listeners(
             }
         }),
     ]);
+    // The text control can take focus without a frame following.
+    handles.push(EventListenerHandle::add(
+        window.ime_mirror.event_target(),
+        "focus",
+        {
+            let window = Rc::downgrade(window);
+            move |_| {
+                if let Some(window) = window.upgrade()
+                    && let Some(overlay) = window.a11y_overlay()
+                {
+                    overlay.schedule(&window);
+                }
+            }
+        },
+    ));
     // Once captured, a pointer's later events go to the canvas.
     for target in [target, window.canvas.as_ref()] {
         for event_name in ["pointerdown", "pointerup", "pointercancel"] {
