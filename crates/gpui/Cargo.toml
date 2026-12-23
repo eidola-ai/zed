@@ -312,3 +312,8 @@ path = "examples/view_example/view_example_main.rs"
 [[example]]
 name = "toggle_headless"
 path = "examples/toggle_headless.rs"
+
+[[test]]
+name = "accessibility"
+path = "tests/accessibility.rs"
+required-features = ["test-support"]

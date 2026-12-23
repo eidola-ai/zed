@@ -20,6 +20,8 @@ use std::rc::Rc;
 use gpui::{Autocapitalize, TextInputAction, TextInputConfiguration};
 use wasm_bindgen::JsCast;
 
+use crate::a11y_overlay::{set_bounds, set_field_attributes, set_styles};
+use crate::a11y_tree::{Rect, TEXT_CONTROL_ID, TextControl};
 use crate::window::WebWindowInner;
 
 /// UTF-16 code units of document text mirrored on each side of the
@@ -81,6 +83,17 @@ pub(crate) struct ImeMirror {
     /// selection has moved; a rejected import means no import is coming,
     /// so the next sync must reassert the app's state instead of waiting.
     selection_import_rejected: Cell<bool>,
+    /// How the element last presented itself to assistive technology.
+    presentation: RefCell<Presentation>,
+}
+
+#[derive(Default, PartialEq)]
+enum Presentation {
+    /// As a plain text control: nothing has said otherwise.
+    #[default]
+    Unset,
+    Hidden,
+    Field(TextControl, Option<Rect>),
 }
 
 impl ImeMirror {
@@ -104,6 +117,10 @@ impl ImeMirror {
         style.set_property("width", "1px").ok();
         style.set_property("height", "1px").ok();
         style.set_property("opacity", "0").ok();
+        // Over a field, it must not take the touches meant for the canvas.
+        style.set_property("pointer-events", "none").ok();
+        style.set_property("resize", "none").ok();
+        element.set_id(TEXT_CONTROL_ID);
         // Android Chrome zooms the visual viewport onto a focused text input
         // whose font is smaller than 16px; with page zoom disabled the user
         // can never zoom back out, so keep the hidden IME input at 16px.
@@ -129,6 +146,7 @@ impl ImeMirror {
             window_hint: Cell::new(0),
             sync_scheduled: Cell::new(false),
             selection_import_rejected: Cell::new(false),
+            presentation: RefCell::default(),
         };
         // Until an input handler asks otherwise, the element is an IME
         // conduit, not a form field: browser-side text assistance would
@@ -176,6 +194,48 @@ impl ImeMirror {
             Some(hint) => element.set_attribute("enterkeyhint", hint).ok(),
             None => element.remove_attribute("enterkeyhint").ok(),
         };
+    }
+
+    /// Presents the element to assistive technology as the field being edited,
+    /// covering the given bounds or left in its corner. With no field it is
+    /// hidden: whatever it receives then is not text entry.
+    pub(crate) fn present_as_field(&self, field: Option<(&TextControl, Option<Rect>)>) {
+        let presentation = match field {
+            Some((control, bounds)) => Presentation::Field(control.clone(), bounds),
+            None => Presentation::Hidden,
+        };
+        if *self.presentation.borrow() == presentation {
+            return;
+        }
+        let element: &web_sys::Element = self.element.as_ref();
+        let (attributes, bounds): (&[_], _) = match &presentation {
+            Presentation::Field(control, bounds) => (&control.attributes, *bounds),
+            _ => (&[], None),
+        };
+        set_field_attributes(element, attributes);
+        let result = match &presentation {
+            Presentation::Hidden => element.set_attribute("aria-hidden", "true"),
+            _ => element.remove_attribute("aria-hidden"),
+        };
+        if let Err(error) = result {
+            log::warn!("Failed to present the text control: {error:?}");
+        }
+        // Field bounds move with the page, as the canvas does.
+        let (position, bounds) = match bounds {
+            Some(bounds) => ("absolute", bounds),
+            None => (
+                "fixed",
+                Rect {
+                    x: 0.,
+                    y: 0.,
+                    width: 1.,
+                    height: 1.,
+                },
+            ),
+        };
+        set_styles(&self.element, &[("position", position)]);
+        set_bounds(&self.element, &bounds);
+        *self.presentation.borrow_mut() = presentation;
     }
 
     pub(crate) fn event_target(&self) -> &web_sys::EventTarget {

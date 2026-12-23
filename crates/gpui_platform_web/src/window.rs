@@ -1,3 +1,4 @@
+use crate::a11y_overlay::{self, A11yOverlay};
 use crate::display::WebDisplay;
 use crate::events::{
     ClickState, EventListenerHandle, TouchIds, WebEventListeners, is_mac_platform,
@@ -8,13 +9,15 @@ use crate::viewport::WebViewport;
 use std::sync::Arc;
 use std::{cell::Cell, cell::RefCell, rc::Rc};
 
+use gpui::accesskit::TreeUpdate;
 use gpui::{
-    AnyWindowHandle, Bounds, Capslock, Decorations, DevicePixels, DispatchEventResult,
-    FrameRequestSource, GpuSpecs, Modifiers, MouseButton, Pixels, PlatformAtlas, PlatformDisplay,
-    PlatformInput, PlatformInputHandler, PlatformWindow, Point, PromptButton, PromptLevel,
-    RequestFrameOptions, ResizeEdge, Scene, Size, TextInputConfiguration, TextInputStateChange,
-    WindowAppearance, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowControls,
-    WindowDecorations, WindowInsets, WindowParams, WindowVisibility, px,
+    A11yCallbacks, AnyWindowHandle, Bounds, Capslock, Decorations, DevicePixels,
+    DispatchEventResult, FrameRequestSource, GpuSpecs, Modifiers, MouseButton, Pixels,
+    PlatformAtlas, PlatformDisplay, PlatformInput, PlatformInputHandler, PlatformWindow, Point,
+    PromptButton, PromptLevel, RequestFrameOptions, ResizeEdge, Scene, Size,
+    TextInputConfiguration, TextInputStateChange, WindowAppearance, WindowBackgroundAppearance,
+    WindowBounds, WindowControlArea, WindowControls, WindowDecorations, WindowInsets, WindowParams,
+    WindowVisibility, px,
 };
 use gpui_renderer_wgpu::{WgpuContext, WgpuRenderer, WgpuSurfaceConfig, wgpu};
 use wasm_bindgen::prelude::*;
@@ -87,6 +90,7 @@ pub(crate) struct WebWindowInner {
     pub(crate) touch_tap_candidate: Cell<Option<(i32, Point<Pixels>)>>,
     /// Cancelling the touchend after a keyboard request makes iOS discard that request.
     pub(crate) preserve_keyboard_touch_end: Cell<bool>,
+    a11y_overlay: RefCell<Option<Rc<A11yOverlay>>>,
     mql_handle: RefCell<Option<MqlHandle>>,
     pending_physical_size: Cell<Option<(u32, u32)>>,
     raf_id: Cell<Option<i32>>,
@@ -104,6 +108,7 @@ pub struct WebWindow {
     _safe_area_observer: Option<web_sys::ResizeObserver>,
     _safe_area_observer_closure: Closure<dyn FnMut(js_sys::Array)>,
     _event_listeners: WebEventListeners,
+    a11y_listeners: RefCell<Vec<EventListenerHandle>>,
 }
 
 impl WebWindow {
@@ -228,6 +233,7 @@ impl WebWindow {
             gesture_start_visual_viewport_height: Cell::new(0.0),
             touch_tap_candidate: Cell::new(None),
             preserve_keyboard_touch_end: Cell::new(false),
+            a11y_overlay: RefCell::new(None),
             mql_handle: RefCell::new(None),
             pending_physical_size: Cell::new(None),
             raf_id: Cell::new(None),
@@ -277,6 +283,7 @@ impl WebWindow {
             _resize_observer: resize_observer,
             _resize_observer_closure: resize_observer_closure,
             _event_listeners: event_listeners,
+            a11y_listeners: RefCell::default(),
             _safe_area_observer: safe_area_observer,
             _safe_area_observer_closure: safe_area_observer_closure,
         })
@@ -402,6 +409,12 @@ impl WebWindow {
 }
 
 impl WebWindowInner {
+    /// The accessibility tree's DOM mirror, unless the app has accessibility
+    /// disabled.
+    pub(crate) fn a11y_overlay(&self) -> Option<Rc<A11yOverlay>> {
+        self.a11y_overlay.borrow().clone()
+    }
+
     fn sample_viewport(&self) -> bool {
         match self
             .viewport
@@ -628,6 +641,11 @@ impl Drop for WebWindow {
         // out so the inner can actually be freed.
         self.inner.mql_handle.borrow_mut().take();
 
+        self.a11y_listeners.borrow_mut().clear();
+        if let Some(overlay) = self.inner.a11y_overlay.borrow_mut().take() {
+            overlay.remove(&self.inner.browser_window);
+        }
+
         let canvas: &web_sys::Element = self.inner.canvas.as_ref();
         canvas.remove();
         self.inner.ime_mirror.remove();
@@ -810,6 +828,9 @@ impl PlatformWindow for WebWindow {
                 if let Some(inner) = inner.upgrade()
                     && !inner.ime_mirror.virtual_keyboard_enabled()
                     && inner.state.borrow().is_active
+                    && !inner
+                        .a11y_overlay()
+                        .is_some_and(|overlay| overlay.focus_key_receiver(&inner))
                 {
                     inner.suppress_focus_status_events.set(true);
                     inner.ime_mirror.focus();
@@ -1062,4 +1083,21 @@ impl PlatformWindow for WebWindow {
     }
 
     fn set_client_inset(&self, _inset: Pixels) {}
+
+    fn a11y_init(&self, callbacks: A11yCallbacks) {
+        match A11yOverlay::new(&self.inner, callbacks) {
+            Ok(overlay) => {
+                *self.a11y_listeners.borrow_mut() =
+                    a11y_overlay::register_listeners(&self.inner, &overlay);
+                *self.inner.a11y_overlay.borrow_mut() = Some(overlay);
+            }
+            Err(error) => log::error!("Failed to create the accessibility overlay: {error:#}"),
+        }
+    }
+
+    fn a11y_tree_update(&self, tree_update: TreeUpdate) {
+        if let Some(overlay) = self.inner.a11y_overlay() {
+            overlay.receive(&self.inner, tree_update);
+        }
+    }
 }

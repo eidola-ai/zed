@@ -1,10 +1,11 @@
 use crate::{
-    AnyWindowHandle, Bounds, Decorations, DevicePixels, DispatchEventResult, DisplayId, GpuSpecs,
-    HeadlessAtlas, KeyDownEvent, NativeViewId, Pixels, Platform, PlatformAtlas, PlatformDisplay,
-    PlatformHeadlessRenderer, PlatformInput, PlatformInputHandler, PlatformWindow, Point,
-    PromptButton, RequestFrameOptions, Scene, Size, TestDisplay, TestPlatform,
-    TextInputConfiguration, TextInputStateChange, WindowAppearance, WindowBackgroundAppearance,
-    WindowBounds, WindowControlArea, WindowInsets, WindowParams, WindowVisibility,
+    A11yCallbacks, AnyWindowHandle, Bounds, Decorations, DevicePixels, DispatchEventResult,
+    DisplayId, GpuSpecs, HeadlessAtlas, KeyDownEvent, NativeViewId, Pixels, Platform,
+    PlatformAtlas, PlatformDisplay, PlatformHeadlessRenderer, PlatformInput, PlatformInputHandler,
+    PlatformWindow, Point, PromptButton, RequestFrameOptions, Scene, Size, TestDisplay,
+    TestPlatform, TextInputConfiguration, TextInputStateChange, WindowAppearance,
+    WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowInsets, WindowParams,
+    WindowVisibility,
 };
 use gpui_util::ResultExt as _;
 #[cfg(any(test, feature = "test-support"))]
@@ -198,6 +199,38 @@ impl TestWindow {
 
     pub fn frame_scheduled(&self) -> bool {
         self.0.lock().frame_scheduled
+    }
+
+    /// Acts as if assistive technology connected to the window: from the next
+    /// frame it builds its accessibility tree. Returns `false` when the app
+    /// was created without accessibility.
+    pub fn simulate_a11y_activation(&self) -> bool {
+        self.with_a11y_callbacks(|callbacks| {
+            (callbacks.activation)();
+        })
+    }
+
+    /// Acts as if assistive technology disconnected from the window.
+    pub fn simulate_a11y_deactivation(&self) {
+        self.with_a11y_callbacks(|callbacks| (callbacks.deactivation)());
+    }
+
+    /// Acts as if assistive technology requested `request`. Returns `false`
+    /// when the app was created without accessibility.
+    pub fn simulate_a11y_action(&self, request: accesskit::ActionRequest) -> bool {
+        self.with_a11y_callbacks(|callbacks| (callbacks.action)(request))
+    }
+
+    /// Runs `f` on the window's accessibility callbacks without holding the
+    /// window's lock, which the callbacks may take. Returns `false` when there
+    /// are none.
+    fn with_a11y_callbacks(&self, f: impl FnOnce(&A11yCallbacks)) -> bool {
+        let Some(callbacks) = self.0.lock().a11y_callbacks.take() else {
+            return false;
+        };
+        f(&callbacks);
+        self.0.lock().a11y_callbacks = Some(callbacks);
+        true
     }
 
     pub fn simulate_visibility_change(&self, visibility: WindowVisibility) {
