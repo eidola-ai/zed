@@ -245,6 +245,18 @@ impl WebWindowInner {
         self.with_callback(|callbacks| &mut callbacks.input, |callback| callback(input))
     }
 
+    /// Scrolls whatever scrolls at `position`, moving its content by `delta`.
+    pub(crate) fn scroll_content(&self, position: Point<Pixels>, delta: Point<Pixels>) {
+        let modifiers = self.state.borrow().modifiers;
+        self.dispatch_input(PlatformInput::Scroll(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(delta),
+            modifiers,
+            touch_phase: TouchPhase::Moved,
+            source: ScrollSource::Pointer,
+        }));
+    }
+
     /// Records the latest modifier state and reports whether it changed, so
     /// that `ModifiersChanged` is only dispatched on actual transitions
     /// rather than for every key event.

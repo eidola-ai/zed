@@ -56,6 +56,10 @@ const KEYBOARD_OPEN_TIMEOUT_MS: f64 = 1000.;
 /// How long after a pointer is released its click may still arrive.
 const POINTER_CLICK_DELAY_MS: f64 = 500.;
 
+/// How long a click waits for its element to scroll into view. A frame that
+/// comes later was drawn for something else.
+const SCROLL_TIMEOUT_MS: f64 = 1000.;
+
 /// Names the node an element mirrors, in hexadecimal.
 const NODE_ATTRIBUTE: &str = "data-gpui-node";
 
@@ -80,6 +84,9 @@ pub(crate) struct A11yOverlay {
     /// Set while the overlay moves DOM focus itself.
     moving_focus: Cell<bool>,
     pointer: Cell<PointerUse>,
+    /// A click waiting for the frame that brings its element on screen, and
+    /// since when.
+    click_after_scroll: Cell<Option<(NodeId, f64)>>,
 }
 
 /// What a click that arrives now would come from.
@@ -184,6 +191,7 @@ impl A11yOverlay {
             focus_since: Cell::new(0.),
             moving_focus: Cell::new(false),
             pointer: Cell::new(PointerUse::None),
+            click_after_scroll: Cell::new(None),
         }))
     }
 
@@ -214,6 +222,11 @@ impl A11yOverlay {
     pub(crate) fn receive(&self, window: &WebWindowInner, update: TreeUpdate) {
         *self.pending.borrow_mut() = Some(update);
         self.schedule(window);
+        if let Some((id, since)) = self.click_after_scroll.take()
+            && js_sys::Date::now() - since < SCROLL_TIMEOUT_MS
+        {
+            self.request(id, Action::Click);
+        }
     }
 
     fn schedule(&self, window: &WebWindowInner) {
@@ -429,7 +442,39 @@ impl A11yOverlay {
         if begins_text_entry {
             window.show_virtual_keyboard();
         }
-        self.request(id, Action::Click);
+        if let Some(element) = self.element(&self.elements.borrow(), id)
+            && self.scroll_into_view(window, &element)
+        {
+            // GPUI clicks where the element is in its latest frame.
+            self.click_after_scroll.set(Some((id, js_sys::Date::now())));
+        } else {
+            self.request(id, Action::Click);
+        }
+    }
+
+    /// Scrolls an element whose centre is off screen to the middle, and
+    /// returns whether it was. Screen readers step through such elements too,
+    /// and GPUI's response to a click is one at the element's centre.
+    fn scroll_into_view(&self, window: &WebWindowInner, element: &web_sys::Element) -> bool {
+        let bounds = element.get_bounding_client_rect();
+        let canvas = window.canvas.get_bounding_client_rect();
+        let x = bounds.left() + bounds.width() / 2. - canvas.left();
+        let y = bounds.top() + bounds.height() / 2. - canvas.top();
+        let (width, height) = (canvas.width(), canvas.height());
+        let off_x = !(0. ..width).contains(&x);
+        let off_y = !(0. ..height).contains(&y);
+        if !off_x && !off_y {
+            return false;
+        }
+        let point_at = |x: f64, y: f64| gpui::point(gpui::px(x as f32), gpui::px(y as f32));
+        window.scroll_content(
+            point_at(if off_x { width / 2. } else { x }, height / 2.),
+            point_at(
+                if off_x { width / 2. - x } else { 0. },
+                if off_y { height / 2. - y } else { 0. },
+            ),
+        );
+        true
     }
 
     /// Handles an arrow key on a slider or stepper as an adjustment, which is
