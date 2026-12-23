@@ -522,6 +522,15 @@ impl A11yOverlay {
             !in_overlay && !on_control && active.is_some_and(|active| active.tag_name() != "BODY");
 
         match &target {
+            // A keyboard was asked for, so a field is about to take focus:
+            // moving DOM focus would send the keyboard away again.
+            FocusTarget::Node(_)
+                if window.touch_input
+                    && on_control
+                    && window.ime_mirror.virtual_keyboard_enabled() =>
+            {
+                return;
+            }
             FocusTarget::Node(id) => {
                 // Within the overlay, assistive technology may have moved on.
                 if !elsewhere && (moved || !in_overlay) {
