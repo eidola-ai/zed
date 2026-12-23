@@ -457,6 +457,41 @@ fn a_live_region_that_appears_is_filled_after_it_is_mounted() {
 }
 
 #[test]
+fn liveness_is_stated_only_where_it_differs_from_the_role() {
+    let live = |role, live| {
+        let mut node = node(role, "Said", &[]);
+        if let Some(live) = live {
+            node.set_live(live);
+        }
+        let mut tree = A11yTree::default();
+        let mut dom = Dom::new();
+        dom.apply(&tree.update(frame(vec![(0, self::node(Role::Window, "", &[]))])));
+        dom.apply(&tree.update(frame(vec![
+            (0, self::node(Role::Window, "", &[1])),
+            (1, node),
+        ])));
+        // A region that will announce itself is filled once it is mounted.
+        let announced = dom.text(1).is_empty();
+        (dom.attribute(1, "aria-live").map(str::to_string), announced)
+    };
+    let stated = |value: &str| Some(value.to_string());
+    assert_eq!(live(Role::Alert, None), (None, true));
+    assert_eq!(live(Role::Alert, Some(Live::Assertive)), (None, true));
+    assert_eq!(
+        live(Role::Alert, Some(Live::Polite)),
+        (stated("polite"), true)
+    );
+    assert_eq!(live(Role::Alert, Some(Live::Off)), (stated("off"), false));
+    assert_eq!(live(Role::Status, Some(Live::Polite)), (None, true));
+    assert_eq!(
+        live(Role::Label, Some(Live::Polite)),
+        (stated("polite"), true)
+    );
+    assert_eq!(live(Role::Label, Some(Live::Off)), (stated("off"), false));
+    assert_eq!(live(Role::Label, None), (None, false));
+}
+
+#[test]
 fn the_text_control_stands_in_for_the_field_around_it() {
     let nodes = || {
         let mut field = at(

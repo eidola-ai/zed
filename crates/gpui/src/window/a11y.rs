@@ -377,6 +377,19 @@ impl<'a> A11ySubtreeBuilder<'a> {
     }
 }
 
+/// Keeps a node inside a live region from being announced along with it.
+///
+/// AccessKit nodes inherit liveness, and its adapters announce every live node
+/// by its own name. A region with a name has then said what happened, and its
+/// text and buttons would each be announced again.
+fn silence_inside_live_region(parent: &accesskit::Node, node: &mut accesskit::Node) {
+    let announced = parent.live().is_some_and(|live| live != Live::Off)
+        && (parent.label().is_some() || parent.role() == Role::Label);
+    if announced && node.live().is_none() {
+        node.set_live(Live::Off);
+    }
+}
+
 pub(crate) struct A11yNodeBuilder {
     ids_stack: SmallVec<[NodeId; 16]>,
     nodes_stack: SmallVec<[accesskit::Node; 16]>,
@@ -435,13 +448,14 @@ impl A11yNodeBuilder {
     /// top-of-stack node.
     ///
     /// Returns `true` if the node was successfully pushed.
-    pub(crate) fn push(&mut self, id: NodeId, node: accesskit::Node) -> bool {
+    pub(crate) fn push(&mut self, id: NodeId, mut node: accesskit::Node) -> bool {
         if !self.can_push(id) {
             return false;
         }
 
         if let Some(parent) = self.nodes_stack.last_mut() {
             parent.push_child(id);
+            silence_inside_live_region(parent, &mut node);
         }
         self.ids_stack.push(id);
         self.nodes_stack.push(node);
@@ -453,13 +467,14 @@ impl A11yNodeBuilder {
     /// followed by a [`Self::pop`].
     ///
     /// Returns `true` if the node was successfully pushed.
-    pub(crate) fn push_leaf(&mut self, id: NodeId, node: accesskit::Node) -> bool {
+    pub(crate) fn push_leaf(&mut self, id: NodeId, mut node: accesskit::Node) -> bool {
         if !self.can_push(id) {
             return false;
         }
 
         if let Some(parent) = self.nodes_stack.last_mut() {
             parent.push_child(id);
+            silence_inside_live_region(parent, &mut node);
         }
         self.all_nodes.push((id, node));
         true

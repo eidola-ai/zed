@@ -2,7 +2,7 @@
 
 use gpui::accesskit::{Action, ActionData, NodeId, Role};
 use gpui::{
-    Context, FocusHandle, InteractiveElement, IntoElement, ParentElement, Render,
+    Context, FocusHandle, InteractiveElement, IntoElement, Live, ParentElement, Render,
     StatefulInteractiveElement, Styled, TestAppContext, VisualTestContext, Window, div,
 };
 
@@ -92,6 +92,62 @@ fn test_accessibility_is_built_once_activated(cx: &mut TestAppContext) {
     view.read_with(cx, |view, _| {
         assert_eq!(view.log, ["click", "Some(NumericValue(3.0))"]);
     });
+}
+
+struct LiveView;
+
+impl Render for LiveView {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let label = |id: &'static str| div().id(id).role(Role::Label).aria_label(id);
+        div()
+            .child(
+                div()
+                    .id("alert")
+                    .role(Role::Alert)
+                    .aria_label("alert")
+                    .aria_live(Live::Assertive)
+                    .child(label("detail"))
+                    .child(label("progress").aria_live(Live::Polite))
+                    .child(
+                        div().child(
+                            div()
+                                .id("dismiss")
+                                .role(Role::Button)
+                                .aria_label("dismiss")
+                                .child(label("icon")),
+                        ),
+                    ),
+            )
+            .child(
+                div()
+                    .id("unnamed")
+                    .role(Role::Group)
+                    .aria_live(Live::Polite)
+                    .child(label("message")),
+            )
+            .child(label("elsewhere"))
+    }
+}
+
+#[gpui::test]
+fn test_a_named_live_region_is_announced_without_what_is_inside(cx: &mut TestAppContext) {
+    let (_, cx) = cx.add_window_view(|_, _| LiveView);
+    cx.activate_accessibility();
+    let tree = accessibility_tree(cx).expect("a tree");
+    let live = |label| {
+        let (key, _) = node_labelled(&tree, label);
+        tree["nodes"][key]["aria"]["live"].as_str()
+    };
+    assert_eq!(live("alert"), Some("Assertive"));
+    assert_eq!(live("detail"), Some("Off"));
+    assert_eq!(live("dismiss"), Some("Off"));
+    // Set by the element itself.
+    assert_eq!(live("progress"), Some("Polite"));
+    // Inherited: "icon" from the button, "message" from a region that has
+    // nothing to say of its own.
+    assert_eq!(live("icon"), None);
+    assert_eq!(live("message"), None);
+    assert_eq!(live("elsewhere"), None);
 }
 
 #[gpui::test]
